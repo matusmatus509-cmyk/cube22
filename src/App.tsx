@@ -4,19 +4,11 @@ import { isSolved, MoveType } from './cube/CubeState';
 
 const SCRAMBLE_MOVES: MoveType[] = ['U', "U'", 'D', "D'", 'F', "F'", 'B', "B'", 'L', "L'", 'R', "R'"];
 
-const MOVE_GROUPS = [
-  { label: 'Up / Down', moves: ['U', "U'", 'D', "D'"] as MoveType[] },
-  { label: 'Front / Back', moves: ['F', "F'", 'B', "B'"] as MoveType[] },
-  { label: 'Left / Right', moves: ['L', "L'", 'R', "R'"] as MoveType[] },
-  { label: 'Middle Slices', moves: ['M', "M'", 'E', "E'", 'S', "S'"] as MoveType[] },
-];
-
 export default function App() {
   const mountRef = useRef<HTMLDivElement>(null);
   const cubeSceneRef = useRef<CubeScene | null>(null);
   const [solved, setSolved] = useState(true);
   const [moveCount, setMoveCount] = useState(0);
-  const [showMoves, setShowMoves] = useState(false);
   const [scrambling, setScrambling] = useState(false);
   const [solving, setSolving] = useState(false);
   const [showSolvedBanner, setShowSolvedBanner] = useState(false);
@@ -102,22 +94,12 @@ export default function App() {
     setShowSolvedBanner(false);
   }, []);
 
-  const handleMove = useCallback((move: MoveType) => {
-    if (!cubeSceneRef.current) return;
-    cubeSceneRef.current.executeMove(move);
-    setMoveCount(prev => prev + 1);
-    setSolved(false);
-  }, []);
-
   const busy = scrambling || solving;
 
   return (
     <div className="app-root">
       {/* ── Top bar ── */}
       <header className="topbar">
-        <button className="topbar-icon" onClick={() => setShowMoves(v => !v)} aria-label="Menu">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
-        </button>
         <span className="topbar-title">CUBEMIX</span>
         <div className="topbar-stats">
           <div className="stat">
@@ -157,28 +139,6 @@ export default function App() {
         </button>
       </nav>
 
-      {/* ── Moves drawer ── */}
-      {showMoves && (
-        <>
-          <div className="overlay" onClick={() => setShowMoves(false)} />
-          <aside className="drawer">
-            <div className="drawer-head">
-              <h2>Moves</h2>
-              <button className="drawer-close" onClick={() => setShowMoves(false)}>✕</button>
-            </div>
-            {MOVE_GROUPS.map(g => (
-              <div key={g.label} className="move-section">
-                <p className="move-section-title">{g.label}</p>
-                <div className="move-grid">
-                  {g.moves.map(m => (
-                    <button key={m} className="move-chip" onClick={() => handleMove(m)}>{m}</button>
-                  ))}
-                </div>
-              </div>
-            ))}
-          </aside>
-        </>
-      )}
     </div>
   );
 }

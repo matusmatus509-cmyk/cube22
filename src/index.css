@@ -41,18 +41,6 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: var(--bg);
   flex-shrink: 0;
 }
 
-.topbar-icon {
-  width: 36px; height: 36px;
-  display: flex; align-items: center; justify-content: center;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: 10px;
-  color: var(--text2);
-  cursor: pointer;
-  transition: color 0.15s, border-color 0.15s;
-}
-.topbar-icon:hover { color: var(--text); border-color: rgba(255,255,255,0.15); }
-
 .topbar-title {
   font-size: 15px;
   font-weight: 700;
@@ -202,96 +190,6 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: var(--bg);
   border-color: rgba(34,197,94,0.3);
   background: rgba(34,197,94,0.1);
 }
-
-/* ═══════════════════════════════
-   OVERLAY & DRAWER
-═══════════════════════════════ */
-.overlay {
-  position: fixed; inset: 0; z-index: 40;
-  background: rgba(0,0,0,0.5);
-  backdrop-filter: blur(4px);
-  animation: fadeIn 0.2s ease;
-}
-@keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
-
-.drawer {
-  position: fixed; top: 0; left: 0; bottom: 0;
-  width: min(280px, 85vw);
-  background: var(--surface);
-  border-right: 1px solid var(--border);
-  z-index: 50;
-  padding: 20px;
-  overflow-y: auto;
-  animation: slideIn 0.2s ease-out;
-}
-@keyframes slideIn { from { transform: translateX(-100%); } to { transform: translateX(0); } }
-
-.drawer-head {
-  display: flex; align-items: center; justify-content: space-between;
-  margin-bottom: 20px;
-  padding-bottom: 14px;
-  border-bottom: 1px solid var(--border);
-}
-.drawer-head h2 {
-  font-size: 16px;
-  font-weight: 700;
-  letter-spacing: 1px;
-}
-
-.drawer-close {
-  width: 28px; height: 28px;
-  display: flex; align-items: center; justify-content: center;
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  background: transparent;
-  color: var(--text2);
-  font-size: 14px;
-  cursor: pointer;
-  transition: all 0.15s;
-}
-.drawer-close:hover {
-  color: var(--text);
-  border-color: rgba(255,255,255,0.2);
-  background: rgba(255,255,255,0.06);
-}
-
-.move-section {
-  margin-bottom: 18px;
-}
-.move-section-title {
-  font-size: 10px;
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 1.5px;
-  color: var(--text2);
-  margin-bottom: 8px;
-}
-
-.move-grid {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 6px;
-}
-
-.move-chip {
-  padding: 10px 4px;
-  background: rgba(255,255,255,0.04);
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  color: var(--text);
-  font-family: 'Inter', sans-serif;
-  font-size: 13px;
-  font-weight: 600;
-  cursor: pointer;
-  transition: all 0.12s;
-  text-align: center;
-}
-.move-chip:hover {
-  background: rgba(59,130,246,0.1);
-  border-color: rgba(59,130,246,0.3);
-  color: #93c5fd;
-}
-.move-chip:active { transform: scale(0.93); }
 
 /* ═══════════════════════════════
    SCROLLBAR

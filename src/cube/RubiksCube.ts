@@ -6,7 +6,7 @@ export const GAP = 0.05;
 export const TOTAL = CUBIE_SIZE + GAP;
 const STICKER_SCALE = 0.86;
 const STICKER_DEPTH = 0.005;
-const SNAP_ANIM_DURATION = 280; // ms for snap animation after release
+const SNAP_ANIM_DURATION = 280;
 
 export interface Cubie {
   mesh: THREE.Group;
@@ -21,8 +21,8 @@ export interface DragSession {
   axisVec: THREE.Vector3;
   pivot: THREE.Group;
   cubies: Cubie[];
-  targetAngle: number;   // where the user is pulling toward
-  currentAngle: number;  // actual displayed angle (chases target)
+  targetAngle: number;
+  currentAngle: number;
 }
 
 export class RubiksCube {
@@ -67,31 +67,17 @@ export class RubiksCube {
   }
 
   private getStickerColor(x: number, y: number, z: number, face: string, state: CubeStateData): string {
-    // Map cubie position + face to sticker index
     const faceKey = face as keyof CubeStateData;
     let row: number, col: number;
 
     switch (face) {
-      case 'U': // top face: looking down, front row is bottom
-        row = 1 - z; col = x + 1;
-        break;
-      case 'D': // bottom face: looking up, front row is top
-        row = z + 1; col = x + 1;
-        break;
-      case 'F': // front face: looking at it
-        row = 1 - y; col = x + 1;
-        break;
-      case 'B': // back face: looking at it (mirrored x)
-        row = 1 - y; col = 1 - x;
-        break;
-      case 'L': // left face: looking at it
-        row = 1 - y; col = z + 1;
-        break;
-      case 'R': // right face: looking at it
-        row = 1 - y; col = 1 - z;
-        break;
-      default:
-        return FACE_COLORS.X;
+      case 'U': row = 1 - z; col = x + 1; break;
+      case 'D': row = z + 1; col = x + 1; break;
+      case 'F': row = 1 - y; col = x + 1; break;
+      case 'B': row = 1 - y; col = 1 - x; break;
+      case 'L': row = 1 - y; col = z + 1; break;
+      case 'R': row = 1 - y; col = 1 - z; break;
+      default: return FACE_COLORS.X;
     }
 
     const index = row * 3 + col;
@@ -103,16 +89,15 @@ export class RubiksCube {
     const group = new THREE.Group();
     group.position.set(x * TOTAL, y * TOTAL, z * TOTAL);
 
-    // Black body
     const bodyGeo = new THREE.BoxGeometry(CUBIE_SIZE, CUBIE_SIZE, CUBIE_SIZE);
     const bodyMat = new THREE.MeshPhongMaterial({
       color: new THREE.Color(FACE_COLORS.X),
       shininess: 30,
     });
     const body = new THREE.Mesh(bodyGeo, bodyMat);
+    body.userData.isBody = true;
     group.add(body);
 
-    // Stickers
     const half = CUBIE_SIZE / 2 + STICKER_DEPTH;
 
     type FaceConfig = { face: string; condition: boolean; pos: [number, number, number]; rot: [number, number, number] };
@@ -137,10 +122,34 @@ export class RubiksCube {
       const sticker = new THREE.Mesh(geo, mat);
       sticker.position.set(...pos);
       sticker.rotation.set(...rot);
+      sticker.userData.isStickerFace = face;
       group.add(sticker);
     }
 
     return { mesh: group, logicalPos: new THREE.Vector3(x, y, z) };
+  }
+
+  /**
+   * After every move, update sticker colors on each cubie based on the current
+   * logical state. This is the key fix: we derive which face each cubie's sticker
+   * sits on from its current logicalPos, then look up the correct color in the state.
+   */
+  private refreshStickerColors() {
+    const state = this.cubeState;
+
+    for (const cubie of this.cubies) {
+      const lx = Math.round(cubie.logicalPos.x);
+      const ly = Math.round(cubie.logicalPos.y);
+      const lz = Math.round(cubie.logicalPos.z);
+
+      cubie.mesh.children.forEach(child => {
+        if (!(child instanceof THREE.Mesh)) return;
+        const face = child.userData.isStickerFace as string | undefined;
+        if (!face) return; // body mesh
+        const color = this.getStickerColor(lx, ly, lz, face, state);
+        (child.material as THREE.MeshPhongMaterial).color.set(color);
+      });
+    }
   }
 
   getCubiesInLayer(axis: AxisKey, value: number): Cubie[] {
@@ -149,7 +158,6 @@ export class RubiksCube {
 
   // ─── Interactive drag API ────────────────────────────────
 
-  /** Begin a drag: detach the layer into a pivot so it can be rotated freely */
   beginDrag(axis: AxisKey, layer: number, axisVec: THREE.Vector3): DragSession | null {
     if (this.isAnimating || this.activeDrag) return null;
     const cubies = this.getCubiesInLayer(axis, layer);
@@ -177,10 +185,6 @@ export class RubiksCube {
     return this.activeDrag;
   }
 
-  /**
-   * Called every animation frame while dragging.
-   * Smoothly interpolates `currentAngle` toward `targetAngle`.
-   */
   tickDragSmoothing() {
     if (!this.activeDrag) return;
     const drag = this.activeDrag;
@@ -188,12 +192,11 @@ export class RubiksCube {
     if (Math.abs(diff) < 0.001) {
       drag.currentAngle = drag.targetAngle;
     } else {
-      drag.currentAngle += diff * 0.35; // smoothing factor
+      drag.currentAngle += diff * 0.35;
     }
     drag.pivot.quaternion.setFromAxisAngle(drag.axisVec, drag.currentAngle);
   }
 
-  /** Finish a drag: snap to nearest 90° and apply the move (or cancel) */
   finishDrag() {
     if (!this.activeDrag) return;
     const drag = this.activeDrag;
@@ -203,7 +206,6 @@ export class RubiksCube {
     const snapped = Math.round(drag.targetAngle / halfPi);
 
     if (snapped === 0) {
-      // Snap back to 0 — no move
       this.snapDragTo(drag, 0, null);
     } else {
       const direction = snapped > 0 ? 1 : -1;
@@ -213,7 +215,6 @@ export class RubiksCube {
     }
   }
 
-  /** Cancel drag (snap back to 0, no move applied) */
   cancelDrag() {
     if (!this.activeDrag) return;
     const drag = this.activeDrag;
@@ -248,7 +249,6 @@ export class RubiksCube {
     const startQuat = new THREE.Quaternion().setFromAxisAngle(drag.axisVec, startAngle);
     const targetQuat = new THREE.Quaternion().setFromAxisAngle(drag.axisVec, targetAngle);
 
-    // If already at target, finalize immediately
     const diff = Math.abs(targetAngle - startAngle);
     if (diff < 0.01) {
       this.finalizeDragSnap(drag, move, targetAngle);
@@ -272,7 +272,6 @@ export class RubiksCube {
   }
 
   private finalizeDragSnap(drag: DragSession, move: MoveType | null, angle: number) {
-    // Apply the rotation to each cubie's logical position
     if (move) {
       const q = new THREE.Quaternion().setFromAxisAngle(drag.axisVec, angle);
       for (const cubie of drag.cubies) {
@@ -293,7 +292,6 @@ export class RubiksCube {
       cubie.mesh.getWorldQuaternion(worldQuat);
       drag.pivot.remove(cubie.mesh);
 
-      // Convert world position/quat to cubeGroup-local
       const invMatrix = new THREE.Matrix4().copy(this.cubeGroup.matrixWorld).invert();
       const localPos = worldPos.applyMatrix4(invMatrix);
       const invGroupQuat = this.cubeGroup.quaternion.clone().invert();
@@ -304,21 +302,23 @@ export class RubiksCube {
       this.cubeGroup.add(cubie.mesh);
     }
 
-    // Remove pivot
     this.cubeGroup.remove(drag.pivot);
 
     if (move) {
+      // Snap positions to exact grid to prevent float drift
+      this.snapAllCubiesToGrid();
+      // Update sticker colors after the move
+      this.refreshStickerColors();
       this.onStateChangeCb?.(this.cubeState);
     }
 
-    // Process queued animations
     if (this.animQueue.length > 0) {
       const next = this.animQueue.shift()!;
       next();
     }
   }
 
-  // ─── Programmatic move (for scramble, button presses) ────────
+  // ─── Programmatic move ────────────────────────────────
 
   private animateLayer(
     cubies: Cubie[],
@@ -345,13 +345,12 @@ export class RubiksCube {
 
     const tick = (now: number) => {
       const t = Math.min((now - startTime) / duration, 1);
-      const eased = t < 1 ? 1 - Math.pow(1 - t, 3) : 1; // ease-out cubic
+      const eased = t < 1 ? 1 - Math.pow(1 - t, 3) : 1;
       pivot.quaternion.slerpQuaternions(startQuat, targetQuat, eased);
 
       if (t < 1) {
         requestAnimationFrame(tick);
       } else {
-        // Re-parent back
         for (const cubie of cubies) {
           const wp = new THREE.Vector3();
           const wq = new THREE.Quaternion();
@@ -371,6 +370,20 @@ export class RubiksCube {
       }
     };
     requestAnimationFrame(tick);
+  }
+
+  /**
+   * Snap every cubie's mesh position back to its exact logical grid position.
+   * This prevents floating-point drift that accumulates over many moves.
+   */
+  private snapAllCubiesToGrid() {
+    for (const cubie of this.cubies) {
+      const lx = Math.round(cubie.logicalPos.x);
+      const ly = Math.round(cubie.logicalPos.y);
+      const lz = Math.round(cubie.logicalPos.z);
+      cubie.logicalPos.set(lx, ly, lz);
+      cubie.mesh.position.set(lx * TOTAL, ly * TOTAL, lz * TOTAL);
+    }
   }
 
   executeMove(move: MoveType, callback?: () => void, skipHistory = false) {
@@ -422,6 +435,9 @@ export class RubiksCube {
 
       this.isAnimating = true;
       this.animateLayer(cubies, axisVec, angle, ANIM_DURATION, () => {
+        // Snap positions and refresh colors after every programmatic move
+        this.snapAllCubiesToGrid();
+        this.refreshStickerColors();
         this.isAnimating = false;
         this.onStateChangeCb?.(this.cubeState);
         callback?.();
